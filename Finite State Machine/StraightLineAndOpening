@@ -48,7 +48,7 @@ int openingCount = 0;
 
 float openingStartTheta = 0.0f;
 float openingTravelCM = 0.0f;
-#define OPENING_APPROACH_CM 8.0f
+#define OPENING_APPROACH_CM 33.0f
 
 enum RobotState {
  STATE_STOP = 0,
@@ -189,6 +189,13 @@ enum RobotState behaviour_left() {
 }
 
 enum RobotState behaviour_opening(void) {
+// Prioritise obstacle detection over opening approach
+    if (USdistance_cm > 0 && USdistance_cm <= 6 && obstacleArmed) {
+        YEEP144_DebugUART_printf("Obstacle detected during opening approach");
+        turnStartThetaDegrees = thetaDegrees;
+        obstacleArmed = false;
+        return STATE_RIGHT;
+    }
     if (openingTravelCM >= OPENING_APPROACH_CM) {
         turnStartThetaDegrees = thetaDegrees;
         openingTravelCM = 0.0f;
