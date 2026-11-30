@@ -54,30 +54,9 @@ enum RobotState {
  STATE_BACKWARD,
  STATE_LEFT,
  STATE_RIGHT
-};
-
-enum RobotState currentState = STATE_STOP;
+}currentState;
 
 enum RobotState WallFollowingPID(float IRLeft) {   // Detect when the left wall disappears
- if (openingArmed && IRLeft >= WALL_LOST_DISTANCE) {
-        openingArmed = false;
-        turnStartThetaDegrees = thetaDegrees;
-        previousError = 0.0f;
-        integral = 0.0f;
-        return STATE_LEFT;
-    }
-    if (IRLeft <= WALL_FOUND_DISTANCE) {
-        openingArmed = true;
-    }
-	if (!openingArmed) {
-        YEEP144_DCMotor_SetSpeed(DCMOTOR1, baseSpeed);
-        YEEP144_DCMotor_SetSpeed(DCMOTOR2, baseSpeed);
-        YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
-        YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
-
-        return STATE_FORWARD;
-    }
-
     // Normal PID wall following
     error = IRLeft - TARGET_DISTANCE;
 
@@ -106,7 +85,8 @@ enum RobotState WallFollowingPID(float IRLeft) {   // Detect when the left wall 
 }
 
 enum RobotState behaviour_forward(float IRLeft) {
-	return WallFollowingPID(IRLeft);
+	WallFollowingPID(IRLeft);
+    return STATE_FORWARD;
 }
 
 enum RobotState behaviour_stop() {
@@ -220,6 +200,17 @@ while(1) {
 	if (USdistance_cm >= OBSTACLE_CLEAR_DISTANCE) {
 		obstacleArmed = true;
 	}
+
+	if (currentState == STATE_FORWARD && openingArmed && IRLeft >= WALL_LOST_DISTANCE) {
+        turnStartThetaDegrees = thetaDegrees;
+        previousError = 0.0f;
+        integral = 0.0f;
+		openingArmed = false;
+        return STATE_LEFT;
+    }
+	if (IRLeft <= WALL_FOUND_DISTANCE) {
+        openingArmed = true;
+    }
 
 	switch (currentState) {
     case STATE_STOP:
