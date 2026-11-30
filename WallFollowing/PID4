@@ -48,7 +48,7 @@ int openingCount = 0;
 
 float openingStartTheta = 0.0f;
 float openingTravelCM = 0.0f;
-#define OPENING_APPROACH_CM 33.0f
+#define OPENING_APPROACH_CM 35.0f
 
 enum RobotState {
  STATE_STOP = 0,
