@@ -5,7 +5,6 @@
 #include "YEEP144_PushButton.h"
 #include "YEEP144_I2C.h"
 #include "YEEP144_GP2Y0E02B.h"
-#include "stm32h5xx_hal.h"
 #include <stdbool.h>
 #include <math.h>
 
@@ -24,9 +23,6 @@ float turnAngleDegrees = 0.0f;
 float USdistance_cm = 0.0f;
 bool obstacleArmed = true;
 bool openingArmed = true;
-
-#define OBSTACLE_DISTANCE 6.0f
-#define OBSTACLE_CLEAR_DISTANCE 10.0f
 
 // Wall following PID parameters
 #define TARGET_DISTANCE 10.0f
@@ -47,6 +43,8 @@ int rightSpeed = 0;
 #define WALL_FOUND_DISTANCE 13.0f
 bool wallLost = false;
 int wallFoundCount = 0;
+int openingCount = 0;
+#define OPENING_CONFIRMATION 3
 
 enum RobotState {
  STATE_STOP = 0,
@@ -54,9 +52,51 @@ enum RobotState {
  STATE_BACKWARD,
  STATE_LEFT,
  STATE_RIGHT
-}currentState;
+} currentState;
 
-enum RobotState WallFollowingPID(float IRLeft) {   // Detect when the left wall disappears
+void WallFollowingPID(float IRLeft){
+    // Detect when the left wall disappears
+	if (!wallLost && IRLeft >= WALL_LOST_DISTANCE) {
+        openingCount++;
+        if (openingCount >= OPENING_CONFIRMATION) {
+            wallLost = true;
+            wallFoundCount = 0;
+            openingCount = 0;
+
+            previousError = 0;
+            integral = 0;
+
+            turnStartThetaDegrees = thetaDegrees;
+            currentState = STATE_LEFT;
+            return;
+        }
+    }
+    else if (IRLeft < WALL_LOST_DISTANCE) {
+        openingCount = 0;
+    }
+
+    if (wallLost) { // If the wall has been lost, drive straight
+        if (IRLeft <= WALL_FOUND_DISTANCE){ // Check whether the wall has returned
+            wallFoundCount++;
+        }
+        else{
+            wallFoundCount = 0;
+        }
+        if (wallFoundCount >= 3) { // Require 3 consecutive readings before resuming PID
+            wallLost = false;
+            wallFoundCount = 0;
+            previousError = IRLeft - TARGET_DISTANCE; // Initialise previous error to prevent derivative spike
+            integral = 0;
+        }
+        else{
+            YEEP144_DCMotor_SetSpeed(DCMOTOR1, baseSpeed);
+            YEEP144_DCMotor_SetSpeed(DCMOTOR2, baseSpeed);
+            YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
+            YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
+            return;
+        }
+    }
+
     // Normal PID wall following
     error = IRLeft - TARGET_DISTANCE;
 
@@ -81,12 +121,12 @@ enum RobotState WallFollowingPID(float IRLeft) {   // Detect when the left wall 
     YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
 
     previousError = error;
-	return STATE_FORWARD;
 }
 
 enum RobotState behaviour_forward(float IRLeft) {
-	WallFollowingPID(IRLeft);
-    return STATE_FORWARD;
+    WallFollowingPID(IRLeft);
+    obstacleArmed = true;
+    return currentState;
 }
 
 enum RobotState behaviour_stop() {
@@ -127,10 +167,13 @@ enum RobotState behaviour_left() {
 		YEEP144_DCMotor_SetSpeed(DCMOTOR2, 0);
 		YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_STOP);
 		YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_STOP);
-
+		wallLost = false;
+        wallFoundCount = 0;
+        openingCount = 0;
         previousError = 0;
         integral = 0;
-		return STATE_FORWARD;
+	return STATE_FORWARD;
+
 	}
 		else {
 		YEEP144_DCMotor_SetSpeed(DCMOTOR1, 2047);
@@ -142,6 +185,7 @@ enum RobotState behaviour_left() {
 }
 
 int main(void){
+	YEEP144_DebugUART_printf("Press the green button to start the motors\r\n");
 	YEEP144_Init();
 	YEEP144_DebugUART_Init();
 	YEEP144_DCMotor_Init(); 
@@ -150,8 +194,6 @@ int main(void){
 	YEEP144_Encoder2_Init(); // Right wheel encoder
 	YEEP144_PushButton_GreenInit();
 	YEEP144_I2C_Init();
-
-	YEEP144_DebugUART_printf("Press the green button to start the motors\r\n");
 
 	time_start_ms = HAL_GetTick();
 	int16_t curr_countsLeft = 0;
@@ -191,26 +233,19 @@ while(1) {
 	thetaDegrees = theta * (180.0f / 3.14159f); // Convert theta from radians to degrees
 	turnAngleDegrees = thetaDegrees - turnStartThetaDegrees;
 
-	if (currentState == STATE_FORWARD && USdistance_cm > 0 && USdistance_cm <= OBSTACLE_DISTANCE && obstacleArmed) {
-		YEEP144_DebugUART_printf("Obstacle detected!\r\n");
+	if (currentState == STATE_FORWARD && USdistance_cm > 0 && USdistance_cm <= 6 && obstacleArmed) {         // stop the motors
+		YEEP144_DebugUART_printf("Obstacle detected! Stopping motors");
 		turnStartThetaDegrees = thetaDegrees;
-		obstacleArmed = false;
+    	obstacleArmed = false;
 		currentState = STATE_RIGHT;
 	}
-	if (USdistance_cm >= OBSTACLE_CLEAR_DISTANCE) {
-		obstacleArmed = true;
+	if (currentState == STATE_FORWARD && USdistance_cm > 4) {	// Re-arm obstacle detection only once the obstacle is clear
+    	obstacleArmed = true;
+	}
+	if (currentState == STATE_FORWARD && IRLeft < 10) {
+   		obstacleArmed = true;
 	}
 
-	if (currentState == STATE_FORWARD && openingArmed && IRLeft >= WALL_LOST_DISTANCE) {
-        turnStartThetaDegrees = thetaDegrees;
-        previousError = 0.0f;
-        integral = 0.0f;
-		openingArmed = false;
-        return STATE_LEFT;
-    }
-	if (IRLeft <= WALL_FOUND_DISTANCE) {
-        openingArmed = true;
-    }
 
 	switch (currentState) {
     case STATE_STOP:
