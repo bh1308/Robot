@@ -84,8 +84,8 @@ enum RobotState behaviour_left() {
 
 	}
 		else {
-		YEEP144_DCMotor_SetSpeed(DCMOTOR1, 1023);
-		YEEP144_DCMotor_SetSpeed(DCMOTOR2, 1023);
+		YEEP144_DCMotor_SetSpeed(DCMOTOR1, 2047);
+		YEEP144_DCMotor_SetSpeed(DCMOTOR2, 2047);
 		YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CW);
 		YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
         return STATE_LEFT;
@@ -141,13 +141,13 @@ while(1) {
 	thetaDegrees = theta * (180.0f / 3.14159f); // Convert theta from radians to degrees
 	turnAngleDegrees = thetaDegrees - turnStartThetaDegrees;
 
-	if (currentState == STATE_FORWARD && USdistance_cm > 0 && USdistance_cm <= 8 && obstacleArmed) {         // stop the motors
+	if (currentState == STATE_FORWARD && USdistance_cm > 0 && USdistance_cm <= 6 && obstacleArmed) {         // stop the motors
 		YEEP144_DebugUART_printf("Obstacle detected! Stopping motors");
 		turnStartThetaDegrees = thetaDegrees;
     	obstacleArmed = false;
 		currentState = STATE_RIGHT;
 	}
-	if (currentState == STATE_FORWARD && USdistance_cm > 6) {	// Re-arm obstacle detection only once the obstacle is clear
+	if (currentState == STATE_FORWARD && USdistance_cm > 4) {	// Re-arm obstacle detection only once the obstacle is clear
     	obstacleArmed = true;
 	}
 
@@ -156,7 +156,7 @@ while(1) {
 		openingArmed = false;
 		currentState = STATE_LEFT;
 	}
-	if (currentState == STATE_FORWARD && IRLeft < 10) {	// Re-arm obstacle detection only once the obstacle is clear
+	if (currentState == STATE_FORWARD && IRLeft < 15) {	// Re-arm obstacle detection only once the obstacle is clear
     	obstacleArmed = true;
 	}
 
