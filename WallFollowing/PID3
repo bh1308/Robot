@@ -25,6 +25,9 @@ float USdistance_cm = 0.0f;
 bool obstacleArmed = true;
 bool openingArmed = true;
 
+#define OBSTACLE_DISTANCE 6.0f
+#define OBSTACLE_CLEAR_DISTANCE 10.0f
+
 // Wall following PID parameters
 #define TARGET_DISTANCE 10.0f
 float Kp = 100.0f;
@@ -208,16 +211,15 @@ while(1) {
 	thetaDegrees = theta * (180.0f / 3.14159f); // Convert theta from radians to degrees
 	turnAngleDegrees = thetaDegrees - turnStartThetaDegrees;
 
-	if (currentState == STATE_FORWARD && USdistance_cm > 0 && USdistance_cm <= 6 && obstacleArmed) {         // stop the motors
-		YEEP144_DebugUART_printf("Obstacle detected! Stopping motors");
+	if (currentState == STATE_FORWARD && USdistance_cm > 0 && USdistance_cm <= OBSTACLE_DISTANCE && obstacleArmed) {
+		YEEP144_DebugUART_printf("Obstacle detected!\r\n");
 		turnStartThetaDegrees = thetaDegrees;
-    	obstacleArmed = false;
+		obstacleArmed = false;
 		currentState = STATE_RIGHT;
 	}
-	if (currentState == STATE_FORWARD && USdistance_cm > 4) {	// Re-arm obstacle detection only once the obstacle is clear
-    	obstacleArmed = true;
+	if (USdistance_cm >= OBSTACLE_CLEAR_DISTANCE) {
+		obstacleArmed = true;
 	}
-
 
 	switch (currentState) {
     case STATE_STOP:
