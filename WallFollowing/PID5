@@ -83,12 +83,13 @@ void WallFollowingPID(float IRFLeft, float IRBLeft){
         openingCount = 0;
     }
     if (wallLost) { // If the wall has been lost, drive straight
-        if (IRBLeft <= WALL_FOUND_DISTANCE && IRBLeft > 0) {
+        if (IRBLeft > 0 && IRBLeft <= WALL_FOUND_DISTANCE) {
             wallFoundCount++;
         }
         else {
             wallFoundCount = 0;
         }
+        
         if (wallFoundCount >= 3) {
             wallLost = false;
             wallFoundCount = 0;
@@ -197,7 +198,7 @@ enum RobotState behaviour_left() {
 		YEEP144_DCMotor_SetSpeed(DCMOTOR2, 0);
 		YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_STOP);
 		YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_STOP);
-		wallLost = false;
+		wallLost = true;
         wallFoundCount = 0;
         openingCount = 0;
         previousError = 0;
