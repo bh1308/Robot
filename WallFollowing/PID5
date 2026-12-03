@@ -44,14 +44,12 @@ int rightSpeed = 0;
 bool wallLost = false;
 int wallFoundCount = 0;
 int openingCount = 0;
-#define OPENING_CONFIRMATION 3
 
 float openingStartTheta = 0.0f;
 float openingTravelCM = 0.0f;
 #define WALL_TRIGGER_DISTANCE 12.0f
 #define REAR_CLEAR_DISTANCE   20.0f
 int rearClearCount = 0;
-#define REAR_CLEAR_CONFIRMATION 3
 
 enum RobotState {
  STATE_STOP = 0,
@@ -64,10 +62,14 @@ STATE_WALL_APPROACH
 } currentState;
 
 void WallFollowingPID(float IRFLeft, float IRBLeft){
-	if (!wallLost && IRFLeft >= WALL_LOST_DISTANCE) {    // Detect when the left wall disappears
+	if (!openingArmed && IRFLeft > 0 && IRFLeft < WALL_LOST_DISTANCE) {
+        openingArmed = true;
+    }
+    if (openingArmed && !wallLost && IRFLeft >= WALL_LOST_DISTANCE) {    // Detect when the left wall disappears
         openingCount++;
-        if (openingCount >= OPENING_CONFIRMATION) {
+        if (openingCount >= 3) {
             wallLost = true;
+            openingArmed = false;
             wallFoundCount = 0;
             openingCount = 0;
 
@@ -89,7 +91,7 @@ void WallFollowingPID(float IRFLeft, float IRBLeft){
         else {
             wallFoundCount = 0;
         }
-        
+
         if (wallFoundCount >= 3) {
             wallLost = false;
             wallFoundCount = 0;
@@ -132,7 +134,6 @@ void WallFollowingPID(float IRFLeft, float IRBLeft){
 
 enum RobotState behaviour_forward(float IRFLeft, float IRBLeft) {
     WallFollowingPID(IRFLeft, IRBLeft);
-    obstacleArmed = true;
     return currentState;
 }
 
@@ -143,7 +144,7 @@ enum RobotState behaviour_wall_approach(float IRBLeft) {
     else {
         rearClearCount = 0;
     }
-    if (rearClearCount >= REAR_CLEAR_CONFIRMATION) {    // Require three consecutive readings above REAR_CLEAR_DISTANCE
+    if (rearClearCount >= 3) {    // Require three consecutive readings above REAR_CLEAR_DISTANCE
         rearClearCount = 0;
         turnStartThetaDegrees = thetaDegrees;
         turnAngleDegrees = 0.0f;
@@ -219,12 +220,14 @@ enum RobotState behaviour_opening(float IRBLeft) {
     if (USdistance_cm > 0 && USdistance_cm <= 6 && obstacleArmed) {
         YEEP144_DebugUART_printf("Obstacle detected during opening approach");
         turnStartThetaDegrees = thetaDegrees;
+        turnAngleDegrees = 0.0f;
         obstacleArmed = false;
         return STATE_RIGHT;
     }
     if (openingTravelCM >= IRBLeft) {
         turnStartThetaDegrees = thetaDegrees;
         openingTravelCM = 0.0f;
+        turnAngleDegrees = 0.0f;
         return STATE_LEFT;
     }
     YEEP144_DCMotor_SetSpeed(DCMOTOR1, baseSpeed);
@@ -235,7 +238,6 @@ enum RobotState behaviour_opening(float IRBLeft) {
 }
 
 int main(void){
-	YEEP144_DebugUART_printf("Press the green button to start the motors\r\n");
 	YEEP144_Init();
 	YEEP144_DebugUART_Init();
 	YEEP144_DCMotor_Init(); 
@@ -244,6 +246,7 @@ int main(void){
 	YEEP144_Encoder2_Init(); // Right wheel encoder
 	YEEP144_PushButton_GreenInit();
 	YEEP144_I2C_Init();
+	YEEP144_DebugUART_printf("Press the green button to start the motors\r\n");
 
 	time_start_ms = HAL_GetTick();
 	int16_t curr_countsLeft = 0;
@@ -291,18 +294,15 @@ while(1) {
 	if ((currentState == STATE_FORWARD || currentState == STATE_WALL_APPROACH) && USdistance_cm > 0 && USdistance_cm <= 6 && obstacleArmed) {         // stop the motors
 		YEEP144_DebugUART_printf("Obstacle detected! Stopping motors");
 		turnStartThetaDegrees = thetaDegrees;
+        turnAngleDegrees = 0.0f;
     	obstacleArmed = false;
 		currentState = STATE_RIGHT;
 	}
-    if (currentState == STATE_FORWARD && IRFLeft < WALL_TRIGGER_DISTANCE) {
-        YEEP144_DebugUART_printf("Front-left wall detected\r\n");
+    if (currentState == STATE_FORWARD && !wallLost && IRFLeft < WALL_TRIGGER_DISTANCE) {
         currentState = STATE_WALL_APPROACH;
     }
 	if (currentState == STATE_FORWARD && USdistance_cm > 4) {	// Re-arm obstacle detection only once the obstacle is clear
     	obstacleArmed = true;
-	}
-	if (currentState == STATE_FORWARD && (IRFLeft < 10 || IRBLeft < 10)) {
-   		obstacleArmed = true;
 	}
 	if (currentState == STATE_OPENING) {
     	openingTravelCM += (fabsf(DeltaLeftCM) + fabsf(DeltaRightCM)) / 2.0f;
