@@ -216,7 +216,7 @@ enum RobotState behaviour_left() {
 
 enum RobotState behaviour_opening(float IRBLeft) {
 // Prioritise obstacle detection over opening approach
-    if (USdistance_cm > 0 && USdistance_cm <= 6 && obstacleArmed) {
+    if (USdistance_cm > 0 && USdistance_cm <= 8 && obstacleArmed) {
         YEEP144_DebugUART_printf("Obstacle detected during opening approach");
         turnStartThetaDegrees = thetaDegrees;
         turnAngleDegrees = 0.0f;
@@ -290,7 +290,7 @@ while(1) {
 	thetaDegrees = theta * (180.0f / 3.14159f); // Convert theta from radians to degrees
 	turnAngleDegrees = thetaDegrees - turnStartThetaDegrees;
 
-	if ((currentState == STATE_FORWARD || currentState == STATE_WALL_APPROACH) && USdistance_cm > 0 && USdistance_cm <= 6 && obstacleArmed) {         // stop the motors
+	if ((currentState == STATE_FORWARD || currentState == STATE_WALL_APPROACH) && USdistance_cm > 0 && USdistance_cm <= 8 && obstacleArmed) {         // stop the motors
 		YEEP144_DebugUART_printf("Obstacle detected! Stopping motors");
 		turnStartThetaDegrees = thetaDegrees;
         turnAngleDegrees = 0.0f;
@@ -300,7 +300,7 @@ while(1) {
     if (currentState == STATE_FORWARD && !wallLost && IRFLeft < WALL_TRIGGER_DISTANCE) {
         currentState = STATE_WALL_APPROACH;
     }
-	if (currentState == STATE_FORWARD && USdistance_cm > 4) {	// Re-arm obstacle detection only once the obstacle is clear
+	if (currentState == STATE_FORWARD && USdistance_cm > 7) {	// Re-arm obstacle detection only once the obstacle is clear
     	obstacleArmed = true;
 	}
 	if (currentState == STATE_OPENING) {
