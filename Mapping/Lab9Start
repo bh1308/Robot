@@ -1,3 +1,5 @@
+// roundf() which will round to the nearest integer or grid square.
+
 #include "YEEP144.h"
 #include "YEEP144_DebugUART.h"
 #include "YEEP144_DCMotor.h"
