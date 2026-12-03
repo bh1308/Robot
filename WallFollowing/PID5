@@ -48,7 +48,7 @@ int openingCount = 0;
 
 float openingStartTheta = 0.0f;
 float openingTravelCM = 0.0f;
-#define WALL_TRIGGER_DISTANCE 7.0f
+#define WALL_TRIGGER_DISTANCE 12.0f
 #define REAR_CLEAR_DISTANCE   20.0f
 int rearClearCount = 0;
 #define REAR_CLEAR_CONFIRMATION 3
@@ -290,7 +290,7 @@ while(1) {
 	thetaDegrees = theta * (180.0f / 3.14159f); // Convert theta from radians to degrees
 	turnAngleDegrees = thetaDegrees - turnStartThetaDegrees;
 
-	if (currentState == STATE_FORWARD && USdistance_cm > 0 && USdistance_cm <= 6 && obstacleArmed) {         // stop the motors
+	if ((currentState == STATE_FORWARD || currentState == STATE_WALL_APPROACH) && USdistance_cm > 0 && USdistance_cm <= 6 && obstacleArmed) {         // stop the motors
 		YEEP144_DebugUART_printf("Obstacle detected! Stopping motors");
 		turnStartThetaDegrees = thetaDegrees;
     	obstacleArmed = false;
