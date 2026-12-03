@@ -1,0 +1,37 @@
+#include "YEEP144.h"
+#include "YEEP144_DebugUART.h"
+#include "YEEP144_I2C.h"
+#include "YEEP144_GP2Y0E02B.h"
+
+int main(void) {
+    YEEP144_Init();
+    YEEP144_DebugUART_Init();
+    YEEP144_I2C_Init();
+
+    while(1) {
+
+        // Read first IR sensor
+        YEEP144_I2C_MuxSelect(0);
+        float distance_IR0 = YEEP144_GP2Y0E02B_Read();
+
+        // Read second IR sensor
+        YEEP144_I2C_MuxSelect(1);
+        float distance_IR1 = YEEP144_GP2Y0E02B_Read();
+
+        // Read third IR sensor
+        YEEP144_I2C_MuxSelect(2);
+        float distance_IR2 = YEEP144_GP2Y0E02B_Read();
+
+        // Read fourth IR sensor
+        YEEP144_I2C_MuxSelect(3);
+        float distance_IR3 = YEEP144_GP2Y0E02B_Read();
+
+        // Print all readings
+        YEEP144_DebugUART_printf("IR0: %f cm\r\n", distance_IR0);
+        YEEP144_DebugUART_printf("IR1: %f cm\r\n", distance_IR1);
+        YEEP144_DebugUART_printf("IR2: %f cm\r\n", distance_IR2);
+        YEEP144_DebugUART_printf("IR3: %f cm\r\n", distance_IR3);
+
+        HAL_Delay(1000);
+    }
+}
