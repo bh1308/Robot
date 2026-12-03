@@ -300,7 +300,7 @@ while(1) {
     if (currentState == STATE_FORWARD && !wallLost && IRFLeft < WALL_TRIGGER_DISTANCE) {
         currentState = STATE_WALL_APPROACH;
     }
-	if (currentState == STATE_FORWARD && USdistance_cm > 7) {	// Re-arm obstacle detection only once the obstacle is clear
+	if (currentState == STATE_FORWARD && USdistance_cm > 4) {	// Re-arm obstacle detection only once the obstacle is clear
     	obstacleArmed = true;
 	}
 	if (currentState == STATE_OPENING) {
