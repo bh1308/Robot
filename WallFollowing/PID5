@@ -26,9 +26,9 @@ bool openingArmed = true;
 
 // Wall following PID parameters
 #define TARGET_DISTANCE 10.0f
-float Kp = 100.0f;
+float Kp = 150.0f;
 float Ki = 0.0f;
-float Kd = 5.0f;
+float Kd = 10.0f;
 float error = 0.0f;
 float previousError = 0.0f;
 float integral = 0.0f;
@@ -206,7 +206,7 @@ enum RobotState behaviour_left() {
 	return STATE_FORWARD;
 	}
 	else {
-		YEEP144_DCMotor_SetSpeed(DCMOTOR1, 512);
+		YEEP144_DCMotor_SetSpeed(DCMOTOR1, 750);
 		YEEP144_DCMotor_SetSpeed(DCMOTOR2, 2047);
 		YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
 		YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
