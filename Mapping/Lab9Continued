@@ -96,6 +96,17 @@ void UpdateOccupancyGrid(float distance, float sensorAngle){
     MarkObstacle(globalX, globalY);
 }
 
+void PrintOccupancyGrid(void)
+{
+    for (int y = GRID_Y - 1; y >= 0; y--) {
+        for (int x = 0; x < GRID_X; x++) {
+            YEEP144_DebugUART_printf("%d ", occupancy_grid[x][y]);
+        }
+        YEEP144_DebugUART_printf("\r\n");
+    }
+    YEEP144_DebugUART_printf("END_MAP\r\n");
+}
+
 enum RobotState {
  STATE_STOP = 0,
  STATE_FORWARD,
@@ -338,6 +349,11 @@ while(1) {
     float IncrementalDistance = (DeltaRightCM + DeltaLeftCM) / 2.0f; // Incremental distance travelled by the robot in cm
     RobotX += IncrementalDistance * cos(theta);
     RobotY += IncrementalDistance * sin(theta);
+    
+    float FrontLeftAngle = 45.0f * (3.14159265f / 180.0f);
+    if (IRFLeft > 0.0f && IRFLeft < 80.0f) {
+        UpdateOccupancyGrid(IRFLeft, FrontLeftAngle);
+    }
 
 	if ((currentState == STATE_FORWARD || currentState == STATE_WALL_APPROACH) && USdistance_cm > 0 && USdistance_cm <= 8 && obstacleArmed) {         // stop the motors
 		YEEP144_DebugUART_printf("Obstacle detected! Stopping motors");
@@ -396,6 +412,7 @@ while(1) {
 	    time_start_ms = HAL_GetTick(); // Reset start time
 	    YEEP144_DebugUART_printf("Angle: %.2f deg\r\n", thetaDegrees);
 	    YEEP144_DebugUART_printf("%f\r\n", USdistance_cm);
+        PrintOccupancyGrid();
 	}
 }
 }
