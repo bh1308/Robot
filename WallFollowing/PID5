@@ -39,7 +39,7 @@ int baseSpeed = 2047;
 int leftSpeed = 0;
 int rightSpeed = 0;
 
-#define WALL_LOST_DISTANCE 16.0f
+#define WALL_LOST_DISTANCE 20.0f
 #define WALL_FOUND_DISTANCE 13.0f
 bool wallLost = false;
 int wallFoundCount = 0;
@@ -49,7 +49,7 @@ int openingCount = 0;
 float openingStartTheta = 0.0f;
 float openingTravelCM = 0.0f;
 #define WALL_TRIGGER_DISTANCE 7.0f
-#define REAR_CLEAR_DISTANCE   15.0f
+#define REAR_CLEAR_DISTANCE   20.0f
 int rearClearCount = 0;
 #define REAR_CLEAR_CONFIRMATION 3
 
@@ -208,9 +208,9 @@ enum RobotState behaviour_left() {
 	return STATE_FORWARD;
 	}
 	else {
-		YEEP144_DCMotor_SetSpeed(DCMOTOR1, 2047);
+		YEEP144_DCMotor_SetSpeed(DCMOTOR1, 512);
 		YEEP144_DCMotor_SetSpeed(DCMOTOR2, 2047);
-		YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CW);
+		YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
 		YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
         return STATE_LEFT;
 	}
