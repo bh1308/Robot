@@ -39,7 +39,7 @@ int baseSpeed = 2047;
 int leftSpeed = 0;
 int rightSpeed = 0;
 
-#define WALL_LOST_DISTANCE 20.0f
+#define WALL_LOST_DISTANCE 16.0f
 #define WALL_FOUND_DISTANCE 13.0f
 bool wallLost = false;
 int wallFoundCount = 0;
@@ -96,14 +96,13 @@ void WallFollowingPID(float IRFLeft, float IRBLeft){
             integral = 0;
         }
         else {
-        YEEP144_DCMotor_SetSpeed(DCMOTOR1, baseSpeed);
-        YEEP144_DCMotor_SetSpeed(DCMOTOR2, baseSpeed);
-        YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
-        YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
+            YEEP144_DCMotor_SetSpeed(DCMOTOR1, baseSpeed);
+            YEEP144_DCMotor_SetSpeed(DCMOTOR2, baseSpeed);
+            YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
+            YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
         return;
         }
     }
-
     // Normal PID wall following
     error = IRFLeft - TARGET_DISTANCE;
 
