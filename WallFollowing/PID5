@@ -63,9 +63,8 @@ enum RobotState {
 STATE_WALL_APPROACH
 } currentState;
 
-void WallFollowingPID(float IRFLeft){
-    // Detect when the left wall disappears
-	if (!wallLost && IRFLeft >= WALL_LOST_DISTANCE) {
+void WallFollowingPID(float IRFLeft, float IRBLeft){
+	if (!wallLost && IRFLeft >= WALL_LOST_DISTANCE) {    // Detect when the left wall disappears
         openingCount++;
         if (openingCount >= OPENING_CONFIRMATION) {
             wallLost = true;
@@ -83,26 +82,25 @@ void WallFollowingPID(float IRFLeft){
     else if (IRFLeft < WALL_LOST_DISTANCE) {
         openingCount = 0;
     }
-
     if (wallLost) { // If the wall has been lost, drive straight
-        if (IRFLeft <= WALL_FOUND_DISTANCE){ // Check whether the wall has returned
+        if (IRBLeft <= WALL_FOUND_DISTANCE && IRBLeft > 0) {
             wallFoundCount++;
         }
-        else{
+        else {
             wallFoundCount = 0;
         }
-        if (wallFoundCount >= 3) { // Require 3 consecutive readings before resuming PID
+        if (wallFoundCount >= 3) {
             wallLost = false;
             wallFoundCount = 0;
-            previousError = IRFLeft - TARGET_DISTANCE; // Initialise previous error to prevent derivative spike
+            previousError = 0;
             integral = 0;
         }
-        else{
-            YEEP144_DCMotor_SetSpeed(DCMOTOR1, baseSpeed);
-            YEEP144_DCMotor_SetSpeed(DCMOTOR2, baseSpeed);
-            YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
-            YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
-            return;
+        else {
+        YEEP144_DCMotor_SetSpeed(DCMOTOR1, baseSpeed);
+        YEEP144_DCMotor_SetSpeed(DCMOTOR2, baseSpeed);
+        YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
+        YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
+        return;
         }
     }
 
@@ -132,8 +130,8 @@ void WallFollowingPID(float IRFLeft){
     previousError = error;
 }
 
-enum RobotState behaviour_forward(float IRFLeft) {
-    WallFollowingPID(IRFLeft);
+enum RobotState behaviour_forward(float IRFLeft, float IRBLeft) {
+    WallFollowingPID(IRFLeft, IRBLeft);
     obstacleArmed = true;
     return currentState;
 }
@@ -315,7 +313,7 @@ while(1) {
         currentState = behaviour_stop();
     break;
     case STATE_FORWARD:
-        currentState = behaviour_forward(IRFLeft);
+        currentState = behaviour_forward(IRFLeft, IRBLeft);
     break;
 	case STATE_RIGHT:
         currentState = behaviour_right();
