@@ -49,7 +49,9 @@ int openingCount = 0;
 float openingStartTheta = 0.0f;
 float openingTravelCM = 0.0f;
 #define WALL_TRIGGER_DISTANCE 7.0f
-#define REAR_CLEAR_DISTANCE   10.0f
+#define REAR_CLEAR_DISTANCE   15.0f
+int rearClearCount = 0;
+#define REAR_CLEAR_CONFIRMATION 3
 
 enum RobotState {
  STATE_STOP = 0,
@@ -137,18 +139,27 @@ enum RobotState behaviour_forward(float IRFLeft) {
 }
 
 enum RobotState behaviour_wall_approach(float IRBLeft) {
-    if (IRBLeft <= REAR_CLEAR_DISTANCE) {    // Continue forwards while the rear-left sensor still detects the wall
-        YEEP144_DCMotor_SetSpeed(DCMOTOR1, baseSpeed);
-        YEEP144_DCMotor_SetSpeed(DCMOTOR2, baseSpeed);
-        YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
-        YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
-        return STATE_WALL_APPROACH;
+    if (IRBLeft > REAR_CLEAR_DISTANCE) {    // Check whether the rear sensor has cleared the wall
+        rearClearCount++;
     }
-    else {    // Rear-left sensor has cleared the wall: initiate a 90-degree left turn
+    else {
+        rearClearCount = 0;
+    }
+    if (rearClearCount >= REAR_CLEAR_CONFIRMATION) {    // Require three consecutive readings above REAR_CLEAR_DISTANCE
+        rearClearCount = 0;
         turnStartThetaDegrees = thetaDegrees;
         turnAngleDegrees = 0.0f;
+
+        previousError = 0.0f;
+        integral = 0.0f;
+
         return STATE_LEFT;
     }
+    YEEP144_DCMotor_SetSpeed(DCMOTOR1, baseSpeed);    // Otherwise, continue driving straight
+    YEEP144_DCMotor_SetSpeed(DCMOTOR2, baseSpeed);
+    YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
+    YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
+    return STATE_WALL_APPROACH;
 }
 
 enum RobotState behaviour_stop() {
@@ -286,9 +297,9 @@ while(1) {
 		currentState = STATE_RIGHT;
 	}
     if (currentState == STATE_FORWARD && IRFLeft < WALL_TRIGGER_DISTANCE) {
-    YEEP144_DebugUART_printf("Front-left wall detected\r\n");
-    currentState = STATE_WALL_APPROACH;
-}
+        YEEP144_DebugUART_printf("Front-left wall detected\r\n");
+        currentState = STATE_WALL_APPROACH;
+    }
 	if (currentState == STATE_FORWARD && USdistance_cm > 4) {	// Re-arm obstacle detection only once the obstacle is clear
     	obstacleArmed = true;
 	}
