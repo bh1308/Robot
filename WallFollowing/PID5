@@ -8,7 +8,7 @@
 #include <stdbool.h>
 #include <math.h>
 
-bool greenPressed = false;
+volatile bool greenPressed = false;
 void YEEP144_PushButton_GreenCallback(void){
     greenPressed = true;
 }
@@ -136,6 +136,7 @@ void WallFollowingPID(float IRFLeft, float IRBLeft){
 
 enum RobotState behaviour_forward(float IRFLeft, float IRBLeft) {
     WallFollowingPID(IRFLeft, IRBLeft);
+    obstacleArmed = true;
     return currentState;
 }
 
@@ -169,12 +170,8 @@ enum RobotState behaviour_stop() {
     YEEP144_DCMotor_SetSpeed(DCMOTOR2, 0);
     YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_STOP);
     YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_STOP);
-
-	if(greenPressed) {
-        greenPressed = false;
-        return STATE_FORWARD;
-    }
-    // Otherwise, stay stopped
+    previousError = 0.0f;
+    integral = 0.0f;
     return STATE_STOP;
 }
 
@@ -310,6 +307,19 @@ while(1) {
     	openingTravelCM += (fabsf(DeltaLeftCM) + fabsf(DeltaRightCM)) / 2.0f;
 	}
 
+    if (greenPressed) {
+        greenPressed = false;
+        if (currentState == STATE_STOP) {
+            currentState = STATE_FORWARD;
+        }
+        else {
+            currentState = STATE_STOP;
+        }
+    }
+    if (currentState == STATE_STOP) {
+        behaviour_stop();
+    continue;
+    }  
 	switch (currentState) {
     case STATE_STOP:
         currentState = behaviour_stop();
