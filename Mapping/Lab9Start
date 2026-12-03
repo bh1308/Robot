@@ -98,9 +98,9 @@ enum RobotState {
  STATE_OPENING
 } currentState;
 
-void WallFollowingPID(float IRLeft){
-    // Detect when the left wall disappears
-	if (!wallLost && IRLeft >= WALL_LOST_DISTANCE) {
+void WallFollowingPID(float IRFLeft){
+    // Detect when the front left wall disappears
+	if (!wallLost && IRFLeft >= WALL_LOST_DISTANCE) {
         openingCount++;
         if (openingCount >= OPENING_CONFIRMATION) {
             wallLost = true;
@@ -115,12 +115,12 @@ void WallFollowingPID(float IRLeft){
             return;
         }
     }
-    else if (IRLeft < WALL_LOST_DISTANCE) {
+    else if (IRFLeft < WALL_LOST_DISTANCE) {
         openingCount = 0;
     }
 
     if (wallLost) { // If the wall has been lost, drive straight
-        if (IRLeft <= WALL_FOUND_DISTANCE){ // Check whether the wall has returned
+        if (IRFLeft <= WALL_FOUND_DISTANCE){ // Check whether the wall has returned
             wallFoundCount++;
         }
         else{
@@ -142,7 +142,7 @@ void WallFollowingPID(float IRLeft){
     }
 
     // Normal PID wall following
-    error = IRLeft - TARGET_DISTANCE;
+    error = IRFLeft - TARGET_DISTANCE;
 
     float P = Kp * error;
     integral += error * dt;
@@ -167,8 +167,8 @@ void WallFollowingPID(float IRLeft){
     previousError = error;
 }
 
-enum RobotState behaviour_forward(float IRLeft) {
-    WallFollowingPID(IRLeft);
+enum RobotState behaviour_forward(float IRFLeft) {
+    WallFollowingPID(IRFLeft);
     obstacleArmed = true;
     return currentState;
 }
@@ -275,10 +275,15 @@ while(1) {
 	USdistance_cm = ultrasonicTickLen[0] / 58.0f;
 	HAL_Delay(50);
 
-    //YEEP144_I2C_MuxSelect(0);	// Read Right IR sensor
-    //float IRRight = YEEP144_GP2Y0E02B_Read();
-    YEEP144_I2C_MuxSelect(1); // Read Left IR sensor
-    float IRLeft = YEEP144_GP2Y0E02B_Read();
+    //YEEP144_I2C_MuxSelect(0);	// Read Front Right IR sensor
+    //float IRFRight = YEEP144_GP2Y0E02B_Read();
+        //YEEP144_I2C_MuxSelect(2);  // Read Back Right IR sensor
+    //float IRBRight = YEEP144_GP2Y0E02B_Read();
+    
+    YEEP144_I2C_MuxSelect(1); // Read Front Left IR sensor
+    float IRFLeft = YEEP144_GP2Y0E02B_Read();
+    //YEEP144_I2C_MuxSelect(3);  // Read Back Left IR sensor
+    //float IRBLeft = YEEP144_GP2Y0E02B_Read();
 
 	prev_countsLeft = curr_countsLeft;
 	curr_countsLeft = enc1;
@@ -307,7 +312,7 @@ while(1) {
 	if (currentState == STATE_FORWARD && USdistance_cm > 4) {	// Re-arm obstacle detection only once the obstacle is clear
     	obstacleArmed = true;
 	}
-	if (currentState == STATE_FORWARD && IRLeft < 10) {
+	if (currentState == STATE_FORWARD && IRFLeft < 10) {
    		obstacleArmed = true;
 	}
 	if (currentState == STATE_OPENING) {
@@ -319,7 +324,7 @@ while(1) {
         currentState = behaviour_stop();
     break;
     case STATE_FORWARD:
-        currentState = behaviour_forward(IRLeft);
+        currentState = behaviour_forward(IRFLeft);
     break;
 	case STATE_RIGHT:
         currentState = behaviour_right();
