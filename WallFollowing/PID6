@@ -81,7 +81,7 @@ void WallFollowingPID(float IRFLeft, float IRBLeft){
             previousError = 0;
             integral = 0;
 
-            openingStartTheta = 0.0f;
+            openingTravelCM = 0.0f;
 			currentState = STATE_OPENING;
         }
         return;
@@ -89,21 +89,22 @@ void WallFollowingPID(float IRFLeft, float IRBLeft){
     else if (IRFLeft < WALL_LOST_DISTANCE) {
         openingCount = 0;
     }
-    if (wallLost) { // If the wall has been lost, drive straight
-        if (IRBLeft > 0 && IRBLeft <= WALL_FOUND_DISTANCE) {
+    if (wallLost) {
+        if ((IRBLeft > 0 && IRBLeft <= WALL_FOUND_DISTANCE) ||
+            (IRFLeft > 0 && IRFLeft <= WALL_FOUND_DISTANCE)) {
             wallFoundCount++;
         }
         else {
             wallFoundCount = 0;
         }
 
-        if (wallFoundCount >= 3) {
+        // Immediately resume PID if dangerously close to the wall
+        if (wallFoundCount >= 3 || (IRFLeft > 0 && IRFLeft < TARGET_DISTANCE)) {
             wallLost = false;
             wallFoundCount = 0;
-            previousError = 0;
-            integral = 0;
+            previousError = IRFLeft - TARGET_DISTANCE;
+            integral = 0.0f;
             openingCount = 0;
-            return;
         }
         else {
             YEEP144_DCMotor_SetSpeed(DCMOTOR1, baseSpeed);
@@ -236,19 +237,37 @@ enum RobotState behaviour_opening(float IRBLeft) {
         turnStartThetaDegrees = thetaDegrees;
         turnAngleDegrees = 0.0f;
         openingTravelCM = 0.0f;
+        rearClearCount = 0;
+
         YEEP144_BluetoothUART_printf("Obstacle detected during opening approach");
         return STATE_RIGHT;
     }
-    if (openingTravelCM >= IRBLeft) {
+    if (IRBLeft > REAR_CLEAR_DISTANCE) {
+            rearClearCount++;
+    }
+    else {
+        rearClearCount = 0;
+    }
+
+    // Require three consecutive readings to confirm clearance
+    if (rearClearCount >= 3) {
+        rearClearCount = 0;
         turnStartThetaDegrees = thetaDegrees;
-        openingTravelCM = 0.0f;
         turnAngleDegrees = 0.0f;
+
+        openingTravelCM = 0.0f;
+        previousError = 0.0f;
+        integral = 0.0f;
+
         return STATE_LEFT;
     }
+
+    // Continue driving straight until the rear sensor clears the wall
     YEEP144_DCMotor_SetSpeed(DCMOTOR1, baseSpeed);
     YEEP144_DCMotor_SetSpeed(DCMOTOR2, baseSpeed);
     YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
     YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
+
     return STATE_OPENING;
 }
 
@@ -310,6 +329,12 @@ while(1) {
 	if ((currentState == STATE_FORWARD || currentState == STATE_WALL_APPROACH || currentState == STATE_OPENING || currentState == STATE_LEFT) && USdistance_cm > 0 && USdistance_cm <= 8) {         // stop the motors
 		turnStartThetaDegrees = thetaDegrees;
         turnAngleDegrees = 0.0f;
+        
+        openingTravelCM = 0.0f;
+        openingCount = 0;
+        wallFoundCount = 0;
+        previousError = 0.0f;
+        integral = 0.0f;
 		currentState = STATE_RIGHT;
         YEEP144_BluetoothUART_printf("Obstacle detected! Stopping motors");
 	}
