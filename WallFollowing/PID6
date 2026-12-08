@@ -83,8 +83,8 @@ void WallFollowingPID(float IRFLeft, float IRBLeft){
 
             openingStartTheta = 0.0f;
 			currentState = STATE_OPENING;
-            return;
         }
+        return;
     }
     else if (IRFLeft < WALL_LOST_DISTANCE) {
         openingCount = 0;
