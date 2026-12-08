@@ -50,6 +50,7 @@ float openingTravelCM = 0.0f;
 #define WALL_TRIGGER_DISTANCE 12.0f
 #define REAR_CLEAR_DISTANCE   20.0f
 int rearClearCount = 0;
+bool rearWallArmed = false;
 
 enum RobotState {
  STATE_STOP = 0,
@@ -62,6 +63,9 @@ STATE_WALL_APPROACH
 } currentState;
 
 void WallFollowingPID(float IRFLeft, float IRBLeft){
+    if (IRBLeft > 0 && IRBLeft <= WALL_FOUND_DISTANCE) {
+        rearWallArmed = true;
+    }
 	if (!openingArmed && IRFLeft > 0 && IRFLeft < WALL_LOST_DISTANCE) {
         openingArmed = true;
     }
@@ -186,6 +190,8 @@ enum RobotState behaviour_right() {
 		YEEP144_DCMotor_SetSpeed(DCMOTOR2, 0);
 		YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_STOP);
 		YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_STOP);
+        rearWallArmed = false;
+        rearClearCount = 0;
 	return STATE_FORWARD;
 	}
 	else {
@@ -215,6 +221,8 @@ enum RobotState behaviour_left() {
         openingCount = 0;
         previousError = 0;
         integral = 0;
+        rearWallArmed = false;
+        rearClearCount = 0;
     return STATE_FORWARD;
     }
     else {
@@ -242,16 +250,21 @@ enum RobotState behaviour_opening(float IRBLeft) {
         YEEP144_BluetoothUART_printf("Obstacle detected during opening approach");
         return STATE_RIGHT;
     }
-    if (IRBLeft > REAR_CLEAR_DISTANCE) {
-            rearClearCount++;
+    if (!rearWallArmed && IRBLeft > 0 && IRBLeft <= WALL_FOUND_DISTANCE) {
+        rearWallArmed = true;
+    }
+    // Only detect an opening after a wall has been found
+    if (rearWallArmed && IRBLeft > REAR_CLEAR_DISTANCE) {
+        rearClearCount++;
     }
     else {
         rearClearCount = 0;
     }
-
     // Require three consecutive readings to confirm clearance
     if (rearClearCount >= 3) {
         rearClearCount = 0;
+        rearWallArmed = false;
+
         turnStartThetaDegrees = thetaDegrees;
         turnAngleDegrees = 0.0f;
 
