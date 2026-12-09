@@ -78,14 +78,12 @@ void ResetNavigation(void) {
 
 void WallFollowingPID(float IRFLeft, float IRBLeft) {
     // Arm rear-wall detection once the rear sensor sees a wall
-    if (isfinite(IRBLeft) && IRBLeft > 0 &&
-        IRBLeft <= WALL_FOUND_DISTANCE) {
-
+    if (IRBLeft > 0 && IRBLeft <= WALL_FOUND_DISTANCE) {
         rearWallArmed = true;
     }
 
     // Reject invalid front sensor readings
-    if (!isfinite(IRFLeft) || IRFLeft <= 0) {
+    if (IRFLeft <= 0) {
 
         openingCount = 0;
         wallFoundCount = 0;
@@ -119,9 +117,7 @@ void WallFollowingPID(float IRFLeft, float IRBLeft) {
     }
 
     // Detect when the front sensor loses the wall
-    if (openingArmed && !wallLost &&
-        IRFLeft >= WALL_LOST_DISTANCE) {
-
+    if ((openingArmed || rearWallArmed) && IRFLeft >= WALL_LOST_DISTANCE) {
         openingCount++;
 
         if (openingCount >= 3) {
@@ -255,12 +251,6 @@ enum RobotState behaviour_right(void) {
 }
 
 enum RobotState behaviour_left(void) {
-    if (USdistance_cm > 0 && USdistance_cm <= 8) {
-        turnStartThetaDegrees = thetaDegrees;
-        turnAngleDegrees = 0.0f;
-        openingTravelCM = 0.0f;
-        return STATE_RIGHT;
-    } 
     if (fabsf(turnAngleDegrees) >= 90.0f) {
         YEEP144_DCMotor_SetSpeed(DCMOTOR1, 0);
         YEEP144_DCMotor_SetSpeed(DCMOTOR2, 0);
@@ -279,8 +269,7 @@ enum RobotState behaviour_left(void) {
 }
 
 enum RobotState behaviour_opening(float IRFLeft, float IRBLeft) {
-    if (isfinite(IRFLeft) && IRFLeft > 0 && IRFLeft <= WALL_FOUND_DISTANCE) {
-
+    if (IRFLeft > 0 && IRFLeft <= WALL_FOUND_DISTANCE) {
             wallFoundCount++;
         }
         else {
@@ -301,16 +290,12 @@ enum RobotState behaviour_opening(float IRFLeft, float IRBLeft) {
     }
 
     // Rear sensor must detect a wall before clearing it
-    if (isfinite(IRBLeft) && IRBLeft > 0 &&
-        IRBLeft <= WALL_FOUND_DISTANCE) {
-
+    if (IRBLeft > 0 && IRBLeft <= WALL_FOUND_DISTANCE) {
         rearWallArmed = true;
     }
 
     // Confirm that the rear sensor has cleared the wall
-    if (rearWallArmed && isfinite(IRBLeft) &&
-        IRBLeft > REAR_CLEAR_DISTANCE) {
-
+    if (rearWallArmed && IRBLeft > REAR_CLEAR_DISTANCE) {
         rearClearCount++;
     }
     else {
@@ -405,7 +390,7 @@ while(1) {
         }
     }
 
-	if ((currentState == STATE_FORWARD || currentState == STATE_WALL_APPROACH || currentState == STATE_OPENING || currentState == STATE_LEFT) && USdistance_cm > 0 && USdistance_cm <= 8) {         // stop the motors
+	if ((currentState == STATE_FORWARD || currentState == STATE_WALL_APPROACH || currentState == STATE_OPENING || currentState == STATE_LEFT) && USdistance_cm > 0 && USdistance_cm <= 8) {
         ResetNavigation();
         turnStartThetaDegrees = thetaDegrees;
         turnAngleDegrees = 0.0f;
