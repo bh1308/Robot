@@ -191,7 +191,6 @@ enum RobotState behaviour_right(void) {
         YEEP144_DCMotor_SetSpeed(DCMOTOR2, 0);
         YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_STOP);
         YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_STOP);
-        HAL_Delay(50);
         ResetNavigation();
         return STATE_FORWARD;
     }
@@ -210,8 +209,6 @@ enum RobotState behaviour_left(void) {
         YEEP144_DCMotor_SetSpeed(DCMOTOR2, 0);
         YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_STOP);
         YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_STOP);
-        HAL_Delay(50);
-
         ResetNavigation();
         obstacleLeftTurn = false;
         return STATE_FORWARD;
@@ -252,7 +249,7 @@ enum RobotState behaviour_opening(float IRFLeft, float IRBLeft) {
     }
 
     // Rear sensor must detect a wall before clearing it
-    if ((IRBLeft > 0 && IRBLeft <= WALL_FOUND_DISTANCE) && ((IRFLeft > 0 && IRFLeft <= WALL_FOUND_DISTANCE))) {
+    if ((IRBLeft) > 0 && (IRBLeft <= WALL_FOUND_DISTANCE)) {
         rearWallArmed = true;
     }
 
