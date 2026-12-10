@@ -363,7 +363,8 @@ while(1) {
             ResetNavigation();
             turnStartThetaDegrees = thetaDegrees;
             turnAngleDegrees = 0.0f;
-            currentState = STATE_LEFT;
+            obstacleLeftTurn = false;
+            currentState = STATE_RIGHT;
         }
     }
     else {
@@ -381,6 +382,7 @@ while(1) {
             ResetNavigation();
             turnStartThetaDegrees = thetaDegrees;
             turnAngleDegrees = 0.0f;
+            obstacleLeftTurn = true;
             currentState = STATE_LEFT;
         }
     }
