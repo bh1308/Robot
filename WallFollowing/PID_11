@@ -26,7 +26,7 @@ bool openingArmed = false;
 
 // Wall following PID parameters
 #define TARGET_DISTANCE 10.0f
-float Kp = 150.0f;
+float Kp = 250.0f;
 float Ki = 0.0f;
 float Kd = 10.0f;
 float error = 0.0f;
