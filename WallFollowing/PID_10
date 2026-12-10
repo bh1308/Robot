@@ -218,7 +218,7 @@ enum RobotState behaviour_left(void) {
     }
     if (obstacleLeftTurn) {
         // Obstacle-related left turn
-        YEEP144_DCMotor_SetSpeed(DCMOTOR1, 375);
+        YEEP144_DCMotor_SetSpeed(DCMOTOR1, 0);
         YEEP144_DCMotor_SetSpeed(DCMOTOR2, 2047);
     }
     else {
@@ -353,7 +353,7 @@ while(1) {
     }
 
     if (currentState == STATE_FORWARD || currentState == STATE_OPENING || currentState == STATE_LEFT) {
-        if (USdistance_cm > 0 && USdistance_cm <= 8) {
+        if (USdistance_cm > 0 && USdistance_cm <= 6) {
             usObstacleCount++;
         }
         else {
@@ -372,7 +372,7 @@ while(1) {
     }
 
     if (currentState == STATE_FORWARD || currentState == STATE_OPENING || currentState == STATE_LEFT) {
-        if (IRFLeft > 0 && IRFLeft <= 6.5) {
+        if (IRFLeft > 0 && IRFLeft <= 6) {
             irObstacleCount++;
         }
         else {
@@ -383,7 +383,7 @@ while(1) {
             turnStartThetaDegrees = thetaDegrees;
             turnAngleDegrees = 0.0f;
             obstacleLeftTurn = true;
-            currentState = STATE_LEFT;
+            currentState = STATE_RIGHT;
         }
     }
     else {
