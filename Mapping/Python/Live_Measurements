@@ -1,7 +1,7 @@
-// 	if(time_elapsed_ms > 100) { // If more than one second has elapsed
-//	    time_start_ms = HAL_GetTick(); // Reset start time
-//        YEEP144_BluetoothUART_printf("SENSORS,%.2f,%.2f,%.2f\r\n", USdistance_cm, IRFLeft, IRBLeft);
-//	}
+# 	if(time_elapsed_ms > 100) { // If more than one second has elapsed
+#	    time_start_ms = HAL_GetTick(); // Reset start time
+#        YEEP144_BluetoothUART_printf("SENSORS,%.2f,%.2f,%.2f\r\n", USdistance_cm, IRFLeft, IRBLeft);
+#	}
 
 
 from matplotlib import pyplot as plt
