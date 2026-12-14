@@ -1,0 +1,81 @@
+from matplotlib import pyplot as plt
+import numpy as np
+import serial
+
+# Bluetooth serial connection
+ser = serial.Serial("COM7", 115200, timeout=0.05)
+
+plt.ion()
+
+fig = plt.figure()
+ax = fig.add_subplot(111, projection="polar")
+
+ax.set_theta_zero_location("N")
+ax.set_ylim(0, 100)
+ax.set_title("YEEP-144 Live Sensor Measurements")
+
+# Sensor angular ranges
+x_US = np.deg2rad(np.linspace(-15, 15, 100))
+x_IRF = np.deg2rad(np.linspace(40, 50, 100))
+x_IRB = np.deg2rad(np.linspace(130, 140, 100))
+
+# Initialise sensor plots
+sensor1, = ax.plot(
+    x_US, np.zeros_like(x_US),
+    'b-', label="Ultrasonic"
+)
+
+sensor2, = ax.plot(
+    x_IRF, np.zeros_like(x_IRF),
+    'r-', label="Front-left IR"
+)
+
+sensor3, = ax.plot(
+    x_IRB, np.zeros_like(x_IRB),
+    'g-', label="Rear-left IR"
+)
+
+ax.legend(loc="upper right", bbox_to_anchor=(1.3, 1.1))
+
+try:
+    while plt.fignum_exists(fig.number):
+
+        # Receive Bluetooth data
+        line = ser.readline().decode(
+            errors="ignore"
+        ).strip()
+
+        if line.startswith("SENSORS,"):
+
+            try:
+                data = line.split(",")
+
+                USdistance = float(data[1])
+                IRFLeft = float(data[2])
+                IRBLeft = float(data[3])
+
+                # Update sensor plots
+                sensor1.set_ydata(
+                    np.full_like(x_US, USdistance)
+                )
+
+                sensor2.set_ydata(
+                    np.full_like(x_IRF, IRFLeft)
+                )
+
+                sensor3.set_ydata(
+                    np.full_like(x_IRB, IRBLeft)
+                )
+
+                fig.canvas.draw_idle()
+
+            except (ValueError, IndexError):
+                pass
+
+        fig.canvas.flush_events()
+        plt.pause(0.01)
+
+finally:
+    ser.close()
+
+plt.ioff()
