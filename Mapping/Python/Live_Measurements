@@ -1,9 +1,3 @@
-# 	if(time_elapsed_ms > 100) { // If more than one second has elapsed
-#	    time_start_ms = HAL_GetTick(); // Reset start time
-#        YEEP144_BluetoothUART_printf("SENSORS,%.2f,%.2f,%.2f\r\n", USdistance_cm, IRFLeft, IRBLeft);
-#	}
-
-
 from matplotlib import pyplot as plt
 import numpy as np
 import serial
@@ -22,8 +16,10 @@ ax.set_title("YEEP-144 Live Sensor Measurements")
 
 # Sensor angular ranges
 x_US = np.deg2rad(np.linspace(-15, 15, 100))
-x_IRF = np.deg2rad(np.linspace(40, 50, 100))
-x_IRB = np.deg2rad(np.linspace(130, 140, 100))
+x_IRFL = np.deg2rad(np.linspace(40, 50, 100))
+x_IRBL = np.deg2rad(np.linspace(85, 95, 100))
+x_IRFR = np.deg2rad(np.linspace(-50, -40, 100))
+x_IRBR = np.deg2rad(np.linspace(-95, -85, 100))
 
 # Initialise sensor plots
 sensor1, = ax.plot(
@@ -32,13 +28,23 @@ sensor1, = ax.plot(
 )
 
 sensor2, = ax.plot(
-    x_IRF, np.zeros_like(x_IRF),
+    x_IRFL, np.zeros_like(x_IRFL),
     'r-', label="Front-left IR"
 )
 
 sensor3, = ax.plot(
-    x_IRB, np.zeros_like(x_IRB),
+    x_IRBL, np.zeros_like(x_IRBL),
     'g-', label="Rear-left IR"
+)
+
+sensor4, = ax.plot(
+    x_IRFR, np.zeros_like(x_IRFR),
+    'o-', label="Front-right IR"
+)
+
+sensor5, = ax.plot(
+    x_IRBR, np.zeros_like(x_IRBR),
+    's-', label="Rear-right IR"
 )
 
 ax.legend(loc="upper right", bbox_to_anchor=(1.3, 1.1))
@@ -59,6 +65,8 @@ try:
                 USdistance = float(data[1])
                 IRFLeft = float(data[2])
                 IRBLeft = float(data[3])
+                IRFRight = float(data[4])
+                IRBRight = float(data[5])
 
                 # Update sensor plots
                 sensor1.set_ydata(
@@ -66,11 +74,19 @@ try:
                 )
 
                 sensor2.set_ydata(
-                    np.full_like(x_IRF, IRFLeft)
+                    np.full_like(x_IRFL, IRFLeft)
                 )
 
                 sensor3.set_ydata(
-                    np.full_like(x_IRB, IRBLeft)
+                    np.full_like(x_IRBL, IRBLeft)
+                )
+
+                sensor4.set_ydata(
+                    np.full_like(x_IRFR, IRFRight)
+                )
+
+                sensor5.set_ydata(
+                    np.full_like(x_IRBR, IRBRight)
                 )
 
                 fig.canvas.draw_idle()
