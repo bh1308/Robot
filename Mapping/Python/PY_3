@@ -1,0 +1,257 @@
+from matplotlib import pyplot as plt
+from matplotlib.colors import ListedColormap, BoundaryNorm
+import numpy as np
+import serial
+
+# Bluetooth serial connection
+ser = serial.Serial("COM7", 115200, timeout=0.05)
+
+# Occupancy grid settings
+GRID_X = 50
+GRID_Y = 50
+CELL_SIZE = 8.0
+
+ORIGIN_X = GRID_X // 2
+ORIGIN_Y = GRID_Y // 2
+
+# -1 = Unknown
+#  0 = Free
+#  1 = Occupied
+occupancy_grid = np.full(
+    (GRID_Y, GRID_X), -1, dtype=np.int8
+)
+
+# Sensor mounting angles
+sensor_angles = np.deg2rad([
+    0,      # Ultrasonic
+    45,     # Front-left IR
+    90,     # Rear-left IR
+    -45,    # Front-right IR
+    -90     # Rear-right IR
+])
+
+# Assumed maximum mapping distances (cm)
+sensor_ranges = [100, 50, 50, 50, 50]
+
+# Convert physical coordinates into grid coordinates
+def world_to_grid(x, y):
+
+    grid_x = ORIGIN_X + int(round(x / CELL_SIZE))
+    grid_y = ORIGIN_Y + int(round(y / CELL_SIZE))
+
+    return grid_x, grid_y
+
+
+def in_bounds(x, y):
+
+    return 0 <= x < GRID_X and 0 <= y < GRID_Y
+
+
+# Mark a detected obstacle
+def mark_obstacle(x, y):
+
+    grid_x, grid_y = world_to_grid(x, y)
+
+    if in_bounds(grid_x, grid_y):
+
+        occupancy_grid[grid_y, grid_x] = 1
+
+
+# Mark free space between robot and obstacle
+def mark_free_space(x0, y0, x1, y1):
+
+    distance = np.hypot(x1 - x0, y1 - y0)
+
+    steps = max(
+        2, int(np.ceil(distance / (CELL_SIZE / 2))) + 1
+    )
+
+    x_points = np.linspace(x0, x1, steps)
+    y_points = np.linspace(y0, y1, steps)
+
+    end_x, end_y = world_to_grid(x1, y1)
+
+    for x, y in zip(x_points[:-1], y_points[:-1]):
+
+        gx, gy = world_to_grid(x, y)
+
+        if in_bounds(gx, gy):
+
+            if (gx, gy) != (end_x, end_y):
+
+                if occupancy_grid[gy, gx] != 1:
+
+                    occupancy_grid[gy, gx] = 0
+
+
+# Update occupancy grid using one sensor
+def update_map(robot_x, robot_y, theta,
+               distance, sensor_angle, max_range):
+
+    # Ignore invalid or out-of-range readings
+    if not np.isfinite(distance):
+        return
+
+    if distance <= 0 or distance >= max_range:
+        return
+
+    # Calculate global sensor direction
+    global_angle = theta + sensor_angle
+
+    # Calculate obstacle position
+    obstacle_x = robot_x + distance * np.cos(global_angle)
+    obstacle_y = robot_y + distance * np.sin(global_angle)
+
+    # Mark free space
+    mark_free_space(
+        robot_x, robot_y,
+        obstacle_x, obstacle_y
+    )
+
+    # Mark obstacle
+    mark_obstacle(obstacle_x, obstacle_y)
+
+
+# Initialise plot
+plt.ion()
+
+fig, ax = plt.subplots(figsize=(9, 9))
+
+# Occupancy grid colours
+cmap = ListedColormap([
+    "lightgrey",   # Unknown
+    "white",       # Free
+    "black"        # Occupied
+])
+
+norm = BoundaryNorm(
+    [-1.5, -0.5, 0.5, 1.5], cmap.N
+)
+
+# Display occupancy grid
+map_image = ax.imshow(
+    occupancy_grid,
+    cmap=cmap,
+    norm=norm,
+    origin="lower",
+    interpolation="nearest"
+)
+
+# Robot position
+robot_plot, = ax.plot(
+    ORIGIN_X, ORIGIN_Y,
+    "bo", markersize=8,
+    label="Robot"
+)
+
+# Robot trajectory
+path_x = []
+path_y = []
+
+trajectory, = ax.plot(
+    [], [], "b-", linewidth=1,
+    label="Trajectory"
+)
+
+# Robot heading
+heading_plot, = ax.plot(
+    [], [], "r-", linewidth=2,
+    label="Heading"
+)
+
+ax.set_xlim(-0.5, GRID_X - 0.5)
+ax.set_ylim(-0.5, GRID_Y - 0.5)
+
+ax.set_xticks(np.arange(-0.5, GRID_X, 1), minor=True)
+ax.set_yticks(np.arange(-0.5, GRID_Y, 1), minor=True)
+
+ax.grid(which="minor", color="grey", linewidth=0.3)
+
+ax.set_xlabel("Grid X")
+ax.set_ylabel("Grid Y")
+ax.set_title("YEEP-144 Live Occupancy Grid")
+ax.legend(loc="upper right")
+
+try:
+
+    while plt.fignum_exists(fig.number):
+
+        line = ser.readline().decode(
+            errors="ignore"
+        ).strip()
+
+        if line.startswith("MAP,"):
+
+            try:
+
+                data = line.split(",")
+
+                # Robot position and heading
+                RobotX = float(data[1])
+                RobotY = float(data[2])
+                theta = np.deg2rad(float(data[3]))
+
+                # Sensor measurements
+                distances = [
+                    float(data[4]),  # Ultrasonic
+                    float(data[5]),  # Front-left
+                    float(data[6]),  # Rear-left
+                    float(data[7]),  # Front-right
+                    float(data[8])   # Rear-right
+                ]
+
+                # Update map using all five sensors
+                for distance, angle, max_range in zip(
+                    distances, sensor_angles, sensor_ranges
+                ):
+
+                    update_map(
+                        RobotX,
+                        RobotY,
+                        theta,
+                        distance,
+                        angle,
+                        max_range
+                    )
+
+                # Update robot position
+                gx, gy = world_to_grid(RobotX, RobotY)
+
+                robot_plot.set_data([gx], [gy])
+
+                if in_bounds(gx, gy):
+
+                    occupancy_grid[gy, gx] = 0
+
+                # Update robot trajectory
+                path_x.append(gx)
+                path_y.append(gy)
+
+                trajectory.set_data(path_x, path_y)
+
+                # Update heading indicator
+                heading_x = gx + 2 * np.cos(theta)
+                heading_y = gy + 2 * np.sin(theta)
+
+                heading_plot.set_data(
+                    [gx, heading_x],
+                    [gy, heading_y]
+                )
+
+                # Refresh occupancy grid
+                map_image.set_data(occupancy_grid)
+
+                fig.canvas.draw_idle()
+
+            except (ValueError, IndexError):
+
+                print("Invalid data:", line)
+
+        fig.canvas.flush_events()
+        plt.pause(0.01)
+
+finally:
+
+    ser.close()
+
+plt.ioff()
