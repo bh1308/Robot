@@ -1,0 +1,666 @@
+from matplotlib import pyplot as plt
+from matplotlib.colors import ListedColormap, BoundaryNorm
+from matplotlib.patches import Polygon
+import numpy as np
+import serial
+
+# ==================================================
+# Bluetooth serial connection
+# ==================================================
+
+ser = serial.Serial("COM7", 115200, timeout=0.05)
+
+# ==================================================
+# Occupancy grid settings
+# ==================================================
+
+GRID_X = 50
+GRID_Y = 50
+CELL_SIZE = 8.0  # cm
+
+ORIGIN_X = GRID_X // 2
+ORIGIN_Y = GRID_Y // 2
+
+# -1 = Unknown
+#  0 = Free
+#  1 = Occupied
+
+occupancy_grid = np.full(
+    (GRID_Y, GRID_X), -1, dtype=np.int8
+)
+
+occupancy_confidence = np.zeros(
+    (GRID_Y, GRID_X), dtype=np.float32
+)
+
+# ==================================================
+# Occupancy confidence parameters
+# ==================================================
+
+OCCUPIED_INCREMENT = 0.85
+FREE_DECREMENT = 0.4
+
+MAX_CONFIDENCE = 5.0
+MIN_CONFIDENCE = -5.0
+
+OCCUPIED_THRESHOLD = 1.5
+FREE_THRESHOLD = -0.8
+
+# ==================================================
+# Sensor configuration
+# ==================================================
+
+sensor_names = [
+    "Ultrasonic",
+    "Front-left IR",
+    "Rear-left IR",
+    "Front-right IR",
+    "Rear-right IR"
+]
+
+sensor_angles = np.deg2rad([
+    0,
+    45,
+    90,
+    -45,
+    -90
+])
+
+# Sensor positions relative to centre of wheel axle
+# X = forward
+# Y = left
+# All dimensions in cm
+# Replace these with measured dimensions
+
+sensor_offsets = np.array([
+    [10.0,  0.0],   # Ultrasonic
+    [8.0,  8.0],   # Front-left
+    [0.0,  8.0],   # Rear-left
+    [8.0, -8.0],   # Front-right
+    [0.0, -8.0]    # Rear-right
+])
+
+# Assumed valid sensor distance limits (cm)
+sensor_min_ranges = [2, 4, 4, 4, 4]
+sensor_max_ranges = [100, 50, 50, 50, 50]
+
+sensor_colours = [
+    "blue",
+    "red",
+    "green",
+    "orange",
+    "purple"
+]
+
+# Approximate robot dimensions (cm)
+# Relative to centre of wheel axle
+
+ROBOT_FRONT = 10.0
+ROBOT_REAR = 8.0
+ROBOT_HALF_WIDTH = 8.0
+
+# ==================================================
+# Coordinate transformations
+# ==================================================
+
+def world_to_grid(x, y):
+
+    gx = ORIGIN_X + int(round(x / CELL_SIZE))
+    gy = ORIGIN_Y + int(round(y / CELL_SIZE))
+
+    return gx, gy
+
+
+def world_to_plot(x, y):
+
+    gx = ORIGIN_X + x / CELL_SIZE
+    gy = ORIGIN_Y + y / CELL_SIZE
+
+    return gx, gy
+
+
+def in_bounds(gx, gy):
+
+    return 0 <= gx < GRID_X and 0 <= gy < GRID_Y
+
+
+# Convert robot-local coordinates into global coordinates
+def local_to_world(robot_x, robot_y, theta,
+                   local_x, local_y):
+
+    global_x = (
+        robot_x
+        + local_x * np.cos(theta)
+        - local_y * np.sin(theta)
+    )
+
+    global_y = (
+        robot_y
+        + local_x * np.sin(theta)
+        + local_y * np.cos(theta)
+    )
+
+    return global_x, global_y
+
+
+# ==================================================
+# Occupancy grid functions
+# ==================================================
+
+def mark_obstacle(x, y):
+
+    gx, gy = world_to_grid(x, y)
+
+    if in_bounds(gx, gy):
+
+        occupancy_confidence[gy, gx] += (
+            OCCUPIED_INCREMENT
+        )
+
+        occupancy_confidence[gy, gx] = np.clip(
+            occupancy_confidence[gy, gx],
+            MIN_CONFIDENCE,
+            MAX_CONFIDENCE
+        )
+
+
+def mark_free_space(x0, y0, x1, y1):
+
+    distance = np.hypot(x1 - x0, y1 - y0)
+
+    steps = max(
+        2,
+        int(np.ceil(distance / (CELL_SIZE / 2))) + 1
+    )
+
+    x_points = np.linspace(x0, x1, steps)
+    y_points = np.linspace(y0, y1, steps)
+
+    end_x, end_y = world_to_grid(x1, y1)
+
+    visited_cells = set()
+
+    for x, y in zip(x_points[:-1], y_points[:-1]):
+
+        gx, gy = world_to_grid(x, y)
+
+        if not in_bounds(gx, gy):
+            continue
+
+        # Do not mark obstacle endpoint as free
+        if (gx, gy) == (end_x, end_y):
+            continue
+
+        # Avoid updating the same cell twice per ray
+        if (gx, gy) in visited_cells:
+            continue
+
+        visited_cells.add((gx, gy))
+
+        occupancy_confidence[gy, gx] -= FREE_DECREMENT
+
+        occupancy_confidence[gy, gx] = np.clip(
+            occupancy_confidence[gy, gx],
+            MIN_CONFIDENCE,
+            MAX_CONFIDENCE
+        )
+
+
+# ==================================================
+# Update map using individual sensor positions
+# ==================================================
+
+def update_map(robot_x, robot_y, theta,
+               distance, sensor_angle, sensor_offset,
+               min_range, max_range):
+
+    # Ignore invalid measurements
+    if not np.isfinite(distance):
+        return None
+
+    if distance < min_range or distance >= max_range:
+        return None
+
+    # Sensor position relative to robot centre
+    sensor_local_x = sensor_offset[0]
+    sensor_local_y = sensor_offset[1]
+
+    # Actual global position of sensor
+    sensor_x, sensor_y = local_to_world(
+        robot_x,
+        robot_y,
+        theta,
+        sensor_local_x,
+        sensor_local_y
+    )
+
+    # Global direction of sensor
+    global_angle = theta + sensor_angle
+
+    # Calculate obstacle position
+    obstacle_x = (
+        sensor_x + distance * np.cos(global_angle)
+    )
+
+    obstacle_y = (
+        sensor_y + distance * np.sin(global_angle)
+    )
+
+    # Mark free space from sensor to obstacle
+    mark_free_space(
+        sensor_x,
+        sensor_y,
+        obstacle_x,
+        obstacle_y
+    )
+
+    # Increase obstacle confidence
+    mark_obstacle(obstacle_x, obstacle_y)
+
+    return sensor_x, sensor_y, obstacle_x, obstacle_y
+
+
+# Convert confidence values into occupancy states
+def refresh_occupancy_grid():
+
+    occupancy_grid[:] = -1
+
+    occupancy_grid[
+        occupancy_confidence >= OCCUPIED_THRESHOLD
+    ] = 1
+
+    occupancy_grid[
+        occupancy_confidence <= FREE_THRESHOLD
+    ] = 0
+
+
+# ==================================================
+# Initialise plot
+# ==================================================
+
+plt.ion()
+
+fig, ax = plt.subplots(figsize=(10, 10))
+
+cmap = ListedColormap([
+    "lightgrey",   # Unknown
+    "white",       # Free
+    "black"        # Occupied
+])
+
+norm = BoundaryNorm(
+    [-1.5, -0.5, 0.5, 1.5],
+    cmap.N
+)
+
+map_image = ax.imshow(
+    occupancy_grid,
+    cmap=cmap,
+    norm=norm,
+    origin="lower",
+    interpolation="nearest"
+)
+
+# ==================================================
+# Robot trajectory
+# ==================================================
+
+path_x = []
+path_y = []
+
+trajectory, = ax.plot(
+    [], [],
+    "b-",
+    linewidth=1.2,
+    label="Trajectory",
+    zorder=4
+)
+
+# ==================================================
+# Robot position
+# ==================================================
+
+robot_plot, = ax.plot(
+    ORIGIN_X,
+    ORIGIN_Y,
+    "bo",
+    markersize=4,
+    label="Robot centre",
+    zorder=7
+)
+
+# ==================================================
+# Robot body
+# ==================================================
+
+robot_corners = np.array([
+    [ ROBOT_FRONT,  ROBOT_HALF_WIDTH],
+    [ ROBOT_FRONT, -ROBOT_HALF_WIDTH],
+    [-ROBOT_REAR,  -ROBOT_HALF_WIDTH],
+    [-ROBOT_REAR,   ROBOT_HALF_WIDTH]
+])
+
+robot_body = Polygon(
+    np.zeros((4, 2)),
+    closed=True,
+    facecolor="royalblue",
+    edgecolor="blue",
+    alpha=0.4,
+    zorder=5
+)
+
+ax.add_patch(robot_body)
+
+# ==================================================
+# Robot heading
+# ==================================================
+
+heading_plot, = ax.plot(
+    [], [],
+    "r-",
+    linewidth=2,
+    label="Heading",
+    zorder=8
+)
+
+# ==================================================
+# Live sensor rays and sensor positions
+# ==================================================
+
+sensor_lines = []
+sensor_markers = []
+
+for name, colour in zip(sensor_names, sensor_colours):
+
+    sensor_line, = ax.plot(
+        [], [],
+        linestyle="--",
+        color=colour,
+        linewidth=1,
+        alpha=0.7,
+        label=name,
+        zorder=3
+    )
+
+    sensor_marker, = ax.plot(
+        [], [],
+        marker="o",
+        color=colour,
+        markersize=3,
+        linestyle="None",
+        zorder=7
+    )
+
+    sensor_lines.append(sensor_line)
+    sensor_markers.append(sensor_marker)
+
+# ==================================================
+# Configure plot
+# ==================================================
+
+ax.set_xlim(-0.5, GRID_X - 0.5)
+ax.set_ylim(-0.5, GRID_Y - 0.5)
+
+ax.set_xticks(np.arange(-0.5, GRID_X, 1), minor=True)
+ax.set_yticks(np.arange(-0.5, GRID_Y, 1), minor=True)
+
+ax.grid(
+    which="minor",
+    color="grey",
+    linewidth=0.15,
+    alpha=0.4
+)
+
+ax.set_aspect("equal")
+
+ax.set_xlabel("Grid X (4 cm per cell)")
+ax.set_ylabel("Grid Y (4 cm per cell)")
+
+ax.set_title("YEEP-144 Live Occupancy Grid")
+
+ax.legend(
+    loc="upper right",
+    fontsize=8
+)
+
+plt.show(block=False)
+
+# ==================================================
+# Bluetooth data reception
+# ==================================================
+
+rx_buffer = b""
+
+try:
+
+    while plt.fignum_exists(fig.number):
+
+        # Receive available Bluetooth data
+        rx_buffer += ser.read(ser.in_waiting or 1)
+
+        # Process complete messages
+        while b"\n" in rx_buffer:
+
+            raw_line, rx_buffer = rx_buffer.split(
+                b"\n", 1
+            )
+
+            line = raw_line.decode(
+                errors="ignore"
+            ).strip()
+
+            if not line.startswith("MAP,"):
+                continue
+
+            try:
+
+                data = line.split(",")
+
+                if len(data) != 9:
+                    raise ValueError("Incomplete MAP message")
+
+                # ==================================
+                # Robot position and orientation
+                # ==================================
+
+                RobotX = float(data[1])
+                RobotY = float(data[2])
+
+                theta = np.deg2rad(float(data[3]))
+
+                if not np.all(
+                    np.isfinite([RobotX, RobotY, theta])
+                ):
+                    continue
+
+                # ==================================
+                # Sensor measurements
+                # ==================================
+
+                distances = [
+                    float(data[4]),  # Ultrasonic
+                    float(data[5]),  # Front-left
+                    float(data[6]),  # Rear-left
+                    float(data[7]),  # Front-right
+                    float(data[8])   # Rear-right
+                ]
+
+                # ==================================
+                # Update map using all five sensors
+                # ==================================
+
+                for i in range(len(distances)):
+
+                    result = update_map(
+                        RobotX,
+                        RobotY,
+                        theta,
+                        distances[i],
+                        sensor_angles[i],
+                        sensor_offsets[i],
+                        sensor_min_ranges[i],
+                        sensor_max_ranges[i]
+                    )
+
+                    # Update sensor mounting position
+                    sx, sy = local_to_world(
+                        RobotX,
+                        RobotY,
+                        theta,
+                        sensor_offsets[i][0],
+                        sensor_offsets[i][1]
+                    )
+
+                    sx_plot, sy_plot = world_to_plot(sx, sy)
+
+                    sensor_markers[i].set_data(
+                        [sx_plot],
+                        [sy_plot]
+                    )
+
+                    # Display live sensor ray
+                    if result is not None:
+
+                        sx, sy, ox, oy = result
+
+                        sx_plot, sy_plot = world_to_plot(
+                            sx, sy
+                        )
+
+                        ox_plot, oy_plot = world_to_plot(
+                            ox, oy
+                        )
+
+                        sensor_lines[i].set_data(
+                            [sx_plot, ox_plot],
+                            [sy_plot, oy_plot]
+                        )
+
+                    else:
+
+                        sensor_lines[i].set_data([], [])
+
+                # ==================================
+                # Update robot position
+                # ==================================
+
+                gx, gy = world_to_grid(RobotX, RobotY)
+
+                plot_x, plot_y = world_to_plot(
+                    RobotX,
+                    RobotY
+                )
+
+                robot_plot.set_data(
+                    [plot_x],
+                    [plot_y]
+                )
+
+                # Robot centre is known to be free
+                if in_bounds(gx, gy):
+
+                    occupancy_confidence[gy, gx] = (
+                        MIN_CONFIDENCE
+                    )
+
+                # ==================================
+                # Update robot body orientation
+                # ==================================
+
+                transformed_corners = []
+
+                for local_x, local_y in robot_corners:
+
+                    corner_x, corner_y = local_to_world(
+                        RobotX,
+                        RobotY,
+                        theta,
+                        local_x,
+                        local_y
+                    )
+
+                    corner_plot_x, corner_plot_y = (
+                        world_to_plot(corner_x, corner_y)
+                    )
+
+                    transformed_corners.append([
+                        corner_plot_x,
+                        corner_plot_y
+                    ])
+
+                robot_body.set_xy(transformed_corners)
+
+                # ==================================
+                # Update continuous trajectory
+                # ==================================
+
+                path_x.append(plot_x)
+                path_y.append(plot_y)
+
+                trajectory.set_data(
+                    path_x,
+                    path_y
+                )
+
+                # ==================================
+                # Update heading indicator
+                # ==================================
+
+                heading_length = 15.0 / CELL_SIZE
+
+                heading_x = (
+                    plot_x
+                    + heading_length * np.cos(theta)
+                )
+
+                heading_y = (
+                    plot_y
+                    + heading_length * np.sin(theta)
+                )
+
+                heading_plot.set_data(
+                    [plot_x, heading_x],
+                    [plot_y, heading_y]
+                )
+
+                # ==================================
+                # Refresh occupancy grid
+                # ==================================
+
+                refresh_occupancy_grid()
+
+                map_image.set_data(occupancy_grid)
+
+                ax.set_title(
+                    "YEEP-144 Live Occupancy Grid\n"
+                    f"X: {RobotX:.1f} cm | "
+                    f"Y: {RobotY:.1f} cm | "
+                    f"Heading: {np.rad2deg(theta):.1f}°"
+                )
+
+                fig.canvas.draw_idle()
+
+            except (ValueError, IndexError):
+
+                print("Invalid data:", line)
+
+        # Discard excessively long incomplete messages
+        if len(rx_buffer) > 1024:
+
+            rx_buffer = b""
+
+        fig.canvas.flush_events()
+
+        plt.pause(0.01)
+
+except KeyboardInterrupt:
+
+    print("Mapping stopped.")
+
+finally:
+
+    ser.close()
+
+    plt.ioff()
+
+    plt.close(fig)
