@@ -215,8 +215,8 @@ enum RobotState behaviour_right(void) {
 }
 
 enum RobotState behaviour_left(void) {
-    if (!leftTurnStarted) {
-        if (fabsf(DistanceLeftTurn) < 15.0f) {
+    if (!leftTurnStarted && !obstacleLeftTurn) {
+        if (fabsf(DistanceLeftTurn) < 12.0f) {
             YEEP144_DCMotor_SetSpeed(DCMOTOR1, 2047);
             YEEP144_DCMotor_SetSpeed(DCMOTOR2, 2047);
             YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
@@ -245,13 +245,19 @@ enum RobotState behaviour_left(void) {
 
         return STATE_FORWARD;
     }
-
-    // Perform left turn
-    YEEP144_DCMotor_SetSpeed(DCMOTOR1, 2047);
-    YEEP144_DCMotor_SetSpeed(DCMOTOR2, 2047);
-    YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CW);
-    YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
-
+    
+    if (obstacleLeftTurn) {
+        YEEP144_DCMotor_SetSpeed(DCMOTOR1, 0);
+        YEEP144_DCMotor_SetSpeed(DCMOTOR2, 2047);
+        YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
+        YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
+    }
+    else {
+        YEEP144_DCMotor_SetSpeed(DCMOTOR1, 2047);
+        YEEP144_DCMotor_SetSpeed(DCMOTOR2, 2047);
+        YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CW);
+        YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
+    }
     return STATE_LEFT;
 }
 
