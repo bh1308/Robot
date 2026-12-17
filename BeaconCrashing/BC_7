@@ -27,6 +27,10 @@ float turnAngleDegrees = 0.0f;
 float RobotX = 0.0f;
 float RobotY = 0.0f;
 float USdistance_cm = 0.0f;
+float IRFLeft = 0.0f;
+float IRBLeft = 0.0f;
+float IRFRight = 0.0f;
+float IRBRight = 0.0f;
 float DistanceLeftTurn = 0.0f;
 bool leftTurnStarted = false;
 bool openingArmed = false;
@@ -63,9 +67,13 @@ bool obstacleLeftTurn = false;
 
 uint32_t code = 0;
 bool Beacon1 = false;
+int Beacon1Count = 0;
 bool Beacon2 = false;
+int Beacon2Count = 0;
 bool Beacon3 = false;
+int Beacon3Count = 0;
 bool Beacon4 = false;
+int Beacon4Count = 0;
 
 enum RobotState {
  STATE_STOP = 0,
@@ -330,10 +338,19 @@ enum RobotState behaviour_ram(void) {
     YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
 
     if (USdistance_cm > 0.0f && USdistance_cm <= 3.0f && IRFLeft > 0.0f && IRFLeft <= 6.0f && (Beacon1 || Beacon2 || Beacon3 || Beacon4)) {
-        Beacon1 = false;
-        Beacon2 = false;
-        Beacon3 = false;
-        Beacon4 = false;
+        if (Beacon1Count > 0) {
+            continue;
+        }
+        if (Beacon2Count > 0) {
+            continue;
+        }
+        if (Beacon3Count > 0) {
+            continue;
+        }
+        if (Beacon4Count > 0) {
+            continue;
+        }
+
         // Ram for 2 seconds
         HAL_Delay(2000);
 
@@ -350,7 +367,14 @@ enum RobotState behaviour_ram(void) {
         YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_STOP);
 
         ResetNavigation();
-
+        Beacon1 = false;
+        Beacon1Count++;
+        Beacon2 = false;
+        Beacon2Count++;
+        Beacon3 = false;
+        Beacon3Count++;
+        Beacon4 = false;
+        Beacon4Count++;
         return STATE_FORWARD;
     }
 
@@ -521,7 +545,7 @@ while(1) {
         else if (code == 04) {
             Beacon4 = true;
         }
-        
+
         currentState = STATE_RAM;
     }
     else {
