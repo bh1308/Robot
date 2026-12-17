@@ -533,20 +533,26 @@ while(1) {
         YEEP144_SSD1306_SetTextCursor(0, 0);
         YEEP144_SSD1306_printf("IR Received: %02X", code);
         YEEP144_SSD1306_Display();
-        if (code == 01) {
-            Beacon1 = true;
-        }
-        else if (code == 02) {
-            Beacon2 = true;
-        }
-        else if (code == 03) {
-            Beacon3 = true;
-        }
-        else if (code == 04) {
-            Beacon4 = true;
-        }
+        
+        if (currentState != STATE_RAM && currentState != STATE_STOP) {
 
-        currentState = STATE_RAM;
+            if (code == 01 && Beacon1Count == 0) {
+                Beacon1 = true;
+                currentState = STATE_RAM;
+            }
+            else if (code == 02 && Beacon2Count == 0) {
+                Beacon2 = true;
+                currentState = STATE_RAM;
+            }
+            else if (code == 03 && Beacon3Count == 0) {
+                Beacon3 = true;
+                currentState = STATE_RAM;
+            }
+            else if (code == 04 && Beacon4Count == 0) {
+                Beacon4 = true;
+                currentState = STATE_RAM;
+            }
+        }
     }
     else {
         YEEP144_SSD1306_ClearDisplay();
