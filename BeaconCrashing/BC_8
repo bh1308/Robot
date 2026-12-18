@@ -328,8 +328,6 @@ enum RobotState behaviour_opening(float IRFLeft, float IRBLeft) {
 }
 
 enum RobotState behaviour_ram(void) {
-
-
     if ((Beacon1Count > 0 && Beacon1) || (Beacon2Count > 0 && Beacon2) || (Beacon3Count > 0 && Beacon3) || (Beacon4Count > 0 && Beacon4)) {
         Beacon1 = false;
         Beacon2 = false;
@@ -340,12 +338,12 @@ enum RobotState behaviour_ram(void) {
     }
 
     // Drive towards the beacon
-    YEEP144_DCMotor_SetSpeed(DCMOTOR1, 2047);
-    YEEP144_DCMotor_SetSpeed(DCMOTOR2, 2047);
+    YEEP144_DCMotor_SetSpeed(DCMOTOR1, 1500);
+    YEEP144_DCMotor_SetSpeed(DCMOTOR2, 1500);
     YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
     YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
 
-    if (USdistance_cm > 0.0f && USdistance_cm <= 5.0f && ((IRFLeft > 0.0f && IRFLeft <= 6.0f) || IRFLeft == 63.98) && (Beacon1 || Beacon2 || Beacon3 || Beacon4)) {
+    if (USdistance_cm > 0.0f && USdistance_cm <= 5.0f && ((IRFLeft > 0.0f && IRFLeft <= 6.0f) || IRFLeft >= 63.0f) && (Beacon1 || Beacon2 || Beacon3 || Beacon4)) {
         // Ram for 2 seconds
         HAL_Delay(2000);
 
