@@ -345,7 +345,7 @@ enum RobotState behaviour_ram(void) {
     YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
     YEEP144_DCMotor_SetDirection(DCMOTOR2, DCMOTOR_CW);
 
-    if (USdistance_cm > 0.0f && USdistance_cm <= 3.0f && IRFLeft > 0.0f && IRFLeft <= 6.0f && (Beacon1 || Beacon2 || Beacon3 || Beacon4)) {
+    if (USdistance_cm > 0.0f && USdistance_cm <= 5.0f && ((IRFLeft > 0.0f && IRFLeft <= 6.0f) || IRFLeft == 63.98) && (Beacon1 || Beacon2 || Beacon3 || Beacon4)) {
         // Ram for 2 seconds
         HAL_Delay(2000);
 
