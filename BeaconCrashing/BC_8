@@ -45,7 +45,7 @@ float previousError = 0.0f;
 float integral = 0.0f;
 float derivative = 0.0f;
 float correction = 0.0f;
-float dt = 0.05f; // 50 ms control interval
+float dt = 0.05f;
 int baseSpeed = 2047;
 int leftSpeed = 0;
 int rightSpeed = 0;
@@ -60,7 +60,7 @@ int usObstacleCount = 0;
 int irObstacleCount = 0;
 
 float openingStartTheta = 0.0f;
-#define REAR_CLEAR_DISTANCE   8.0f
+#define REAR_CLEAR_DISTANCE   12.0f
 int rearClearCount = 0;
 bool rearWallArmed = false;
 bool obstacleLeftTurn = false;
@@ -392,6 +392,8 @@ int main(void){
     YEEP144_SSD1306_Init();
 
 	time_start_ms = HAL_GetTick();
+    uint32_t last_time = time_start_ms;
+
 	int16_t curr_countsLeft = 0;
 	int16_t prev_countsLeft = 0;
 	int16_t curr_countsRight = 0;
@@ -399,24 +401,28 @@ int main(void){
 
 while(1) {
 	//Your program loop code goes here
-	uint32_t time_current_ms = HAL_GetTick(); // Check the current time
-	uint32_t time_elapsed_ms = (time_current_ms - time_start_ms);
+    uint32_t time_current_ms = HAL_GetTick();
+    uint32_t time_elapsed_ms = time_current_ms - time_start_ms;
+
+    // Calculate actual time between loop iterations in seconds
+    dt = fmaxf((time_current_ms - last_time) / 1000.0f, 0.01f);
+    last_time = time_current_ms;
 			
 	YEEP144_Ultrasonic1_Ping();
     HAL_Delay(50);
 	USdistance_cm = ultrasonicTickLen[0] / 58.0f;
 
     YEEP144_I2C_MuxSelect(0);	// Read Front Right IR sensor
-    float IRFRight = YEEP144_GP2Y0E02B_Read();
+    IRFRight = YEEP144_GP2Y0E02B_Read();
 
     YEEP144_I2C_MuxSelect(2);  // Read Back Right IR sensor
-    float IRBRight = YEEP144_GP2Y0E02B_Read();
+    IRBRight = YEEP144_GP2Y0E02B_Read();
     
     YEEP144_I2C_MuxSelect(1); // Read Front Left IR sensor
-    float IRFLeft = YEEP144_GP2Y0E02B_Read();
+    IRFLeft = YEEP144_GP2Y0E02B_Read();
 
     YEEP144_I2C_MuxSelect(3);  // Read Back Left IR sensor
-    float IRBLeft = YEEP144_GP2Y0E02B_Read();
+    IRBLeft = YEEP144_GP2Y0E02B_Read();
 
 	uint32_t enc1 = YEEP144_Encoder1_Get();
 	uint32_t enc2 = YEEP144_Encoder2_Get();
